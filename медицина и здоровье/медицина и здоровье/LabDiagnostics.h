@@ -21,7 +21,9 @@ public:
     double sugar = 5.0;
 
     bool isNormal() const {
-        return hemoglobin >= 115.0 && sugar >= 3.3 && sugar <= 6.0;
+        return hemoglobin >= 115.0
+            && leukocytes >= 4.0 && leukocytes <= 9.0
+            && sugar >= 3.3 && sugar <= 6.0;
     }
 };
 

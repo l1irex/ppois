@@ -6,6 +6,7 @@
 #include <cmath>
 #include <iostream>
 #include <string>
+#include <vector>
 
 #include "BillingPay.h"
 #include "ClinicSystem.h"
@@ -399,7 +400,7 @@ namespace {
         stock.takeDrug(5);
         assert(stock.amount == 7);
         assert(stock.isLow());
-        stock.addDrug(-10);
+        expectThrow<NoMedicineStockException>([&]() { stock.addDrug(-10); });
         assert(stock.amount == 7);
         stock.addDrug(10);
         assert(stock.amount == 17);
@@ -505,6 +506,116 @@ namespace {
         expectThrow<InvalidPatientDataException>([&]() { center.addPatient(Patient()); });
     }
 
+    void testGuards() {
+        SanitaryCheck check;
+        expectThrow<InvalidPatientDataException>([&]() { check.failCheck(-10); });
+        assert(check.score == 100);
+        check.failCheck(45);
+        assert(!check.passed);
+
+        DiscountCard card;
+        card.percent = 150;
+        expectThrow<NoMoneyException>([&]() { card.applyDiscount(100.0); });
+
+        BloodTest blood;
+        blood.leukocytes = 12.0;
+        assert(!blood.isNormal());
+        blood.leukocytes = 6.0;
+        assert(blood.isNormal());
+
+        TherapyCourse course;
+        course.daysTotal = 3;
+        course.daysPassed = 10;
+        assert(course.leftDays() == 0);
+        assert(course.progressPercent() == 100);
+    }
+
+    void testDrugInteractions() {
+        DrugInteraction inter;
+        inter.drugA = "Warfarin";
+        inter.drugB = "Aspirin";
+        inter.severity = 5;
+        assert(inter.involves("Warfarin"));
+        assert(!inter.involves("Paracetamol"));
+        assert(inter.isDangerous());
+        assert(inter.matches("Aspirin", "Warfarin"));
+        assert(!inter.matches("Aspirin", "Ibuprofen"));
+
+        Medicine medicine;
+        medicine.title = "Aspirin";
+        Prescription rx;
+        rx.patient = validPatient();
+        rx.medicine = medicine;
+        rx.packs = 1;
+        rx.verifyForPatient();
+
+        std::vector<std::string> other{ "Warfarin" };
+        expectThrow<DrugConflictException>([&]() { rx.checkInteractions({ inter }, other); });
+
+        std::vector<std::string> safe{ "VitaminC" };
+        rx.checkInteractions({ inter }, safe);
+
+        DrugInteraction mild;
+        mild.drugA = "Warfarin";
+        mild.drugB = "Aspirin";
+        mild.severity = 2;
+        rx.checkInteractions({ mild }, other);
+    }
+
+    void testWorkShiftAndVaccineBatch() {
+        WorkShift shift;
+        shift.staffId = "D-01";
+        shift.day = "Mon";
+        shift.startHour = 8;
+        shift.endHour = 16;
+        assert(shift.isValid());
+        assert(shift.duration() == 8);
+
+        Staff staff;
+        staff.id = "D-01";
+        assert(shift.belongsTo(staff));
+        Staff other;
+        other.id = "D-99";
+        assert(!shift.belongsTo(other));
+
+        WorkShift late = shift;
+        late.startHour = 15;
+        late.endHour = 20;
+        assert(shift.overlaps(late));
+
+        WorkShift nextDay = shift;
+        nextDay.day = "Tue";
+        assert(!shift.overlaps(nextDay));
+
+        shift.extend(2);
+        assert(shift.endHour == 18);
+        expectThrow<TimeConflictException>([&]() { shift.extend(0); });
+        expectThrow<TimeConflictException>([&]() { shift.extend(10); });
+
+        VaccineBatch batch;
+        batch.batchId = "VB-1";
+        batch.vaccineName = "Flu";
+        batch.doses = 2;
+        batch.expiryYear = 2026;
+        assert(batch.usable(2026));
+        assert(!batch.isExpired(2026));
+        assert(batch.isExpired(2027));
+        assert(!batch.usable(2027));
+
+        Vaccination vaccination;
+        vaccination.vaccineName = "Flu";
+        assert(batch.matchesVaccine(vaccination));
+
+        batch.useDose(2026);
+        assert(batch.dosesLeft() == 1);
+        expectThrow<BadPrescriptionException>([&]() { batch.useDose(2027); });
+        batch.doses = 0;
+        expectThrow<NoMedicineStockException>([&]() { batch.useDose(2026); });
+        batch.restock(5);
+        assert(batch.dosesLeft() == 5);
+        expectThrow<NoMedicineStockException>([&]() { batch.restock(0); });
+    }
+
 }
 
 int main() {
@@ -519,6 +630,9 @@ int main() {
     testPharmacy();
     testBilling();
     testClinicSystem();
+    testGuards();
+    testDrugInteractions();
+    testWorkShiftAndVaccineBatch();
 
     std::cout << "All unit tests passed successfully!\n";
     return 0;

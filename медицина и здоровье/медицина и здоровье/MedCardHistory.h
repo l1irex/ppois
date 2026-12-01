@@ -29,6 +29,28 @@ public:
     }
 };
 
+class VaccineBatch {
+public:
+    std::string batchId;
+    std::string vaccineName;
+    int doses = 0;
+    int expiryYear = 2030;
+
+    bool isExpired(int year) const { return year > expiryYear; }
+    bool usable(int year) const { return !isExpired(year) && doses > 0; }
+    void useDose(int year) {
+        if (isExpired(year)) throw BadPrescriptionException("Vaccine batch is expired");
+        if (doses <= 0) throw NoMedicineStockException("No doses left in batch");
+        doses--;
+    }
+    int dosesLeft() const { return doses > 0 ? doses : 0; }
+    void restock(int add) {
+        if (add <= 0) throw NoMedicineStockException("Bad restock quantity");
+        doses += add;
+    }
+    bool matchesVaccine(const Vaccination& v) const { return v.vaccineName == vaccineName; }
+};
+
 class BodyMetrics {
 public:
     double heightCm = 175.0;

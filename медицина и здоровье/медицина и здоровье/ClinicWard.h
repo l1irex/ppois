@@ -29,7 +29,10 @@ public:
         if (freeBedsCount < totalBeds) freeBedsCount++;
     }
     double occupancyRate() const {
-        return totalBeds > 0 ? static_cast<double>(totalBeds - freeBedsCount) / totalBeds : 0.0;
+        if (totalBeds <= 0) return 0.0;
+        int occupied = totalBeds - freeBedsCount;
+        if (occupied < 0) occupied = 0;
+        return static_cast<double>(occupied) / totalBeds;
     }
 };
 

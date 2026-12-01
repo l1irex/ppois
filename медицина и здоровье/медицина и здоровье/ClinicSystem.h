@@ -11,6 +11,7 @@ public:
     bool passed = true;
 
     void failCheck(int penalty) {
+        if (penalty <= 0) throw InvalidPatientDataException("Penalty must be positive");
         score -= penalty;
         if (score < 60) passed = false;
     }

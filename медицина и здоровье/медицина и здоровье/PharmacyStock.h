@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include <vector>
 #include "PatientCore.h"
 
 class Medicine {
@@ -27,7 +28,30 @@ public:
         amount -= qty;
     }
     void addDrug(int qty) {
-        if (qty > 0) amount += qty;
+        if (qty <= 0) throw NoMedicineStockException("Bad quantity to add");
+        amount += qty;
+    }
+};
+
+class DrugInteraction {
+public:
+    std::string drugA;
+    std::string drugB;
+    int severity = 1; // 1..5
+
+    bool involves(const std::string& drug) const { return drug == drugA || drug == drugB; }
+    bool isDangerous() const { return severity >= 4; }
+    bool matches(const std::string& a, const std::string& b) const {
+        return (a == drugA && b == drugB) || (a == drugB && b == drugA);
+    }
+    void verify(const std::vector<std::string>& prescribed) const {
+        bool hasA = false;
+        bool hasB = false;
+        for (const auto& d : prescribed) {
+            if (d == drugA) hasA = true;
+            if (d == drugB) hasB = true;
+        }
+        if (hasA && hasB && isDangerous()) throw DrugConflictException();
     }
 };
 
@@ -42,6 +66,14 @@ public:
         patient.checkValid();
         if (patient.hasAllergy(medicine.title)) throw AllergyRiskException();
         if (packs <= 0) throw BadPrescriptionException();
+    }
+    void checkInteractions(const std::vector<DrugInteraction>& interactions,
+                           const std::vector<std::string>& otherDrugs) const {
+        std::vector<std::string> taken = otherDrugs;
+        taken.push_back(medicine.title);
+        for (const auto& inter : interactions) {
+            inter.verify(taken);
+        }
     }
 };
 

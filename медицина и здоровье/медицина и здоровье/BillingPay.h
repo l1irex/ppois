@@ -50,6 +50,7 @@ public:
 
     double applyDiscount(double price) const {
         if (price < 0.0) throw NoMoneyException();
+        if (percent < 0 || percent > 100) throw NoMoneyException("Bad discount percent");
         return price * (1.0 - percent / 100.0);
     }
 };

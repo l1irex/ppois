@@ -88,17 +88,17 @@ test support** components installed, then run it from Test Explorer.
 
 | Requirement | Required | Implemented |
 |---|---:|---:|
-| Classes | 50 | 48 domain classes + 14 exception classes = 62 |
-| Fields | 150 | 154 |
-| Unique domain behaviors | 100 | 103 |
-| Associations | 30 | 38 |
+| Classes | 50 | 51 domain classes + 14 exception classes = 65 |
+| Fields | 150 | 165 |
+| Unique domain behaviors | 100 | 119 |
+| Associations | 30 | 41 |
 | Custom exceptions | 12 | 14 |
 
 The behavior count includes every domain operation with logic (validation,
 calculation, state transition, compatibility check, aggregation, and so on).
 Constructors and trivial accessors are not counted separately; the model has no
 constructors, all objects are configured through public fields and initialized
-by in-class defaults. The exact distribution of the 103 unique behaviors is
+by in-class defaults. The exact distribution of the 119 unique behaviors is
 given in [Domain behavior catalog](#domain-behavior-catalog).
 
 ## OOP concepts demonstrated
@@ -140,7 +140,7 @@ method that detects the invalid state.
 | `AllergyRiskException` | Drug or latex allergy detected |
 | `BadPrescriptionException` | Empty drug, missing IV permission, invalid packs, or bad quantity |
 | `NoMedicineStockException` | Not enough medicine in stock or invalid issue quantity |
-| `DrugConflictException` | Drug interaction conflict (declared for domain extension) |
+| `DrugConflictException` | Dangerous drug-drug interaction detected |
 | `BadLabSampleException` | Spoiled or empty laboratory sample |
 | `InsuranceDeniedException` | Inactive/insufficient insurance or unreliable supplier |
 | `NoMoneyException` | Negative bill, invalid cash operation, or negative price |
@@ -189,6 +189,11 @@ method that detects the invalid state.
 - Fields: `vaccineName`, `yearDone`, `validYears`
 - Methods: `isValid(int)`, `renew(int)`, `yearsLeft(int)`
 - Behavior: checks whether the vaccination is still valid, renews it in the given year, and reports how many valid years remain.
+
+### VaccineBatch
+- Fields: `batchId`, `vaccineName`, `doses`, `expiryYear`
+- Methods: `isExpired(int)`, `usable(int)`, `useDose(int)`, `dosesLeft()`, `restock(int)`, `matchesVaccine(const Vaccination&)`
+- Behavior: reports whether the batch is expired or still usable in a given year, consumes one dose while rejecting expired or empty batches, restocks a positive number of doses, and checks whether it belongs to a given `Vaccination`.
 
 ### BodyMetrics
 - Fields: `heightCm`, `weightKg`, `bloodGroup`
@@ -283,6 +288,11 @@ method that detects the invalid state.
 - Methods: `totalSalary()`, `setBusy(bool)`
 - Behavior: computes salary with the license bonus and changes the busy flag.
 
+### WorkShift
+- Fields: `staffId`, `day`, `startHour`, `endHour`
+- Methods: `isValid()`, `duration()`, `overlaps(const WorkShift&)`, `extend(int)`, `belongsTo(const Staff&)`
+- Behavior: validates that the shift is inside a day and ends after it starts, reports its length, detects overlap with another shift on the same day, extends it without exceeding 24 hours, and checks whether it belongs to a given `Staff`.
+
 ### Doctor : public Staff
 - Fields: `specialty`, `maxPatients`, `todayPatients`
 - Methods: `takePatient()`, `freeSlots()`
@@ -361,10 +371,15 @@ method that detects the invalid state.
 - Methods: `isLow()`, `takeDrug(int)`, `addDrug(int)`
 - Behavior: detects low stock, issues medicine with insufficiency checks, and adds positive quantities.
 
+### DrugInteraction
+- Fields: `drugA`, `drugB`, `severity`
+- Methods: `involves(const std::string&)`, `isDangerous()`, `matches(const std::string&, const std::string&)`, `verify(const std::vector<std::string>&)`
+- Behavior: checks whether a drug participates in the pair, treats severity `4` or `5` as dangerous, matches the drug pair in any order, and throws `DrugConflictException` when both dangerous drugs are present among the prescribed ones.
+
 ### Prescription
 - Fields: `id`, `patient`, `medicine`, `packs`
-- Methods: `verifyForPatient()`
-- Behavior: validates the patient and packs, and checks the medicine title against patient allergies.
+- Methods: `verifyForPatient()`, `checkInteractions(const std::vector<DrugInteraction>&, const std::vector<std::string>&)`
+- Behavior: validates the patient and packs, checks the medicine title against patient allergies, and verifies the prescribed medicine against a list of `DrugInteraction` rules, throwing `DrugConflictException` on a dangerous combination.
 
 ### DrugSupplier
 - Fields: `name`, `phone`, `reliable`
@@ -419,7 +434,7 @@ method that detects the invalid state.
 
 ## Domain behavior catalog
 
-The 103 unique domain behaviors are distributed across the model as follows.
+The 119 unique domain behaviors are distributed across the model as follows.
 
 | Class | Behaviors | Count |
 |---|---|---:|
@@ -430,6 +445,7 @@ The 103 unique domain behaviors are distributed across the model as follows.
 | `Patient` | `checkValid`, `addAllergy`, `hasAllergy`, `allergyLevel`, `needsUrgentHelp` | 5 |
 | `ChronicDisease` | `yearsSick`, `setRemission`, `relapse` | 3 |
 | `Vaccination` | `isValid`, `renew`, `yearsLeft` | 3 |
+| `VaccineBatch` | `isExpired`, `usable`, `useDose`, `dosesLeft`, `restock`, `matchesVaccine` | 6 |
 | `BodyMetrics` | `bmi`, `isOverweight`, `idealWeight` | 3 |
 | `MedCard` | `addDisease`, `addVaccine`, `activeDiseasesCount`, `validVaccinesCount` | 4 |
 | `Symptom` | `isSevere`, `addDay`, `isLong` | 3 |
@@ -447,6 +463,7 @@ The 103 unique domain behaviors are distributed across the model as follows.
 | `RecoveryNote` | `isImproving`, `isCritical` | 2 |
 | `MedLicense` | `isValid`, `bonusRate` | 2 |
 | `Staff` | `totalSalary`, `setBusy` | 2 |
+| `WorkShift` | `isValid`, `duration`, `overlaps`, `extend`, `belongsTo` | 5 |
 | `Doctor` | `takePatient`, `freeSlots` | 2 |
 | `Surgeon` | `doOperation` | 1 |
 | `Nurse` | `giveInjection` | 1 |
@@ -461,7 +478,8 @@ The 103 unique domain behaviors are distributed across the model as follows.
 | `LabOrder` | `completeOrder` | 1 |
 | `Medicine` | `costFor` | 1 |
 | `DrugStock` | `isLow`, `takeDrug`, `addDrug` | 3 |
-| `Prescription` | `verifyForPatient` | 1 |
+| `DrugInteraction` | `involves`, `isDangerous`, `matches`, `verify` | 4 |
+| `Prescription` | `verifyForPatient`, `checkInteractions` | 2 |
 | `DrugSupplier` | `supplyStock` | 1 |
 | `Bill` | `setAmount`, `markPaid` | 2 |
 | `CashDesk` | `acceptCash`, `refundCash` | 2 |
@@ -471,14 +489,14 @@ The 103 unique domain behaviors are distributed across the model as follows.
 | `QualityReport` | `addComplaint`, `resolveOne`, `openComplaints` | 3 |
 | `Department` | `closeDept`, `openDept` | 2 |
 | `MedicalCenter` | `addPatient`, `findPatientById`, `addDepartment`, `totalPatients` | 4 |
-| **Total** | | **103** |
+| **Total** | | **119** |
 
 ---
 
 ## Associations
 
 A class is associated with another class when it stores it as a field or
-accepts/returns it as a method parameter. The model contains 38 such
+accepts/returns it as a method parameter. The model contains 41 such
 associations; the field-level ones are listed below.
 
 | # | Association | Kind |
@@ -521,6 +539,9 @@ associations; the field-level ones are listed below.
 | 36 | `MedicalCenter::addPatient(const Patient&)` | parameter |
 | 37 | `MedicalCenter::findPatientById(...)` returns `Patient&` | result |
 | 38 | `MedicalCenter::addDepartment(const Department&)` | parameter |
+| 39 | `Prescription::checkInteractions(..., const std::vector<DrugInteraction>&)` | parameter |
+| 40 | `WorkShift::belongsTo(const Staff&)` | parameter |
+| 41 | `VaccineBatch::matchesVaccine(const Vaccination&)` | parameter |
 
 ---
 
@@ -528,14 +549,14 @@ associations; the field-level ones are listed below.
 
 - `медицина и здоровье/HealthExceptions.h` — exception hierarchy
 - `медицина и здоровье/PatientCore.h` — contacts, allergies, vitals, insurance, patients
-- `медицина и здоровье/MedCardHistory.h` — diseases, vaccinations, body metrics, medical cards
+- `медицина и здоровье/MedCardHistory.h` — diseases, vaccinations, vaccine batches, body metrics, medical cards
 - `медицина и здоровье/VisitsDiagnosis.h` — symptoms, diagnoses, appointments, sick leaves, referrals
 - `медицина и здоровье/ClinicWard.h` — beds, wards, medical devices, sterilizer
 - `медицина и здоровье/TreatmentPlan.h` — procedures, therapy courses, plans, recovery notes
-- `медицина и здоровье/StaffDoctors.h` — licenses, staff, doctors, surgeons, nurses
+- `медицина и здоровье/StaffDoctors.h` — licenses, staff, work shifts, doctors, surgeons, nurses
 - `медицина и здоровье/OtherStaff.h` — dentists, pharmacists, receptionists, lab workers
 - `медицина и здоровье/LabDiagnostics.h` — samples, blood/urine tests, X-ray scans, orders
-- `медицина и здоровье/PharmacyStock.h` — medicines, stock, prescriptions, suppliers
+- `медицина и здоровье/PharmacyStock.h` — medicines, stock, drug interactions, prescriptions, suppliers
 - `медицина и здоровье/BillingPay.h` — bills, cash desk, claims, discounts
 - `медицина и здоровье/ClinicSystem.h` — sanitary checks, quality reports, departments, medical center
 - `медицина и здоровье/main.cpp` — interactive demonstration program

@@ -24,6 +24,26 @@ public:
     void setBusy(bool state) { busy = state; }
 };
 
+class WorkShift {
+public:
+    std::string staffId;
+    std::string day;
+    int startHour = 8;
+    int endHour = 16;
+
+    bool isValid() const { return startHour >= 0 && endHour <= 24 && startHour < endHour; }
+    int duration() const { return isValid() ? endHour - startHour : 0; }
+    bool overlaps(const WorkShift& other) const {
+        return day == other.day && startHour < other.endHour && other.startHour < endHour;
+    }
+    void extend(int hours) {
+        if (hours <= 0) throw TimeConflictException("Bad shift extension");
+        if (endHour + hours > 24) throw TimeConflictException("Shift exceeds 24 hours");
+        endHour += hours;
+    }
+    bool belongsTo(const Staff& s) const { return s.id == staffId; }
+};
+
 class Doctor : public Staff {
 public:
     std::string specialty;
@@ -34,7 +54,7 @@ public:
         if (busy || todayPatients >= maxPatients) throw DoctorBusyException();
         todayPatients++;
     }
-    int freeSlots() const { return maxPatients - todayPatients; }
+    int freeSlots() const { return maxPatients > todayPatients ? maxPatients - todayPatients : 0; }
 };
 
 class Surgeon : public Doctor {

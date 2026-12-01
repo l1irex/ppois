@@ -3,6 +3,7 @@
 
 #include <cmath>
 #include <string>
+#include <vector>
 
 #include "BillingPay.h"
 #include "ClinicSystem.h"
@@ -451,6 +452,81 @@ namespace MedicalCppUnitTests
             Assert::ExpectException<InvalidPatientDataException>([&]() {
                 center.addPatient(Patient());
             });
+        }
+    };
+
+    TEST_CLASS(NewDomainTests)
+    {
+    public:
+        TEST_METHOD(Guards_Are_Enforced)
+        {
+            SanitaryCheck check;
+            Assert::ExpectException<InvalidPatientDataException>([&]() { check.failCheck(-5); });
+
+            DiscountCard card;
+            card.percent = 150;
+            Assert::ExpectException<NoMoneyException>([&]() { card.applyDiscount(100.0); });
+
+            BloodTest blood;
+            blood.leukocytes = 12.0;
+            Assert::IsFalse(blood.isNormal());
+
+            TherapyCourse course;
+            course.daysTotal = 3;
+            course.daysPassed = 10;
+            Assert::AreEqual(0, course.leftDays());
+        }
+
+        TEST_METHOD(Drug_Interactions)
+        {
+            DrugInteraction inter;
+            inter.drugA = "Warfarin";
+            inter.drugB = "Aspirin";
+            inter.severity = 5;
+            Assert::IsTrue(inter.matches("Aspirin", "Warfarin"));
+            Assert::IsTrue(inter.isDangerous());
+
+            Medicine medicine;
+            medicine.title = "Aspirin";
+            Prescription rx;
+            rx.patient = validPatient();
+            rx.medicine = medicine;
+            rx.packs = 1;
+            std::vector<std::string> other{ "Warfarin" };
+            Assert::ExpectException<DrugConflictException>([&]() {
+                rx.checkInteractions({ inter }, other);
+            });
+            std::vector<std::string> safe{ "VitaminC" };
+            rx.checkInteractions({ inter }, safe);
+        }
+
+        TEST_METHOD(WorkShift_And_VaccineBatch)
+        {
+            WorkShift shift;
+            shift.staffId = "D-01";
+            shift.day = "Mon";
+            shift.startHour = 8;
+            shift.endHour = 16;
+            Assert::IsTrue(shift.isValid());
+            Assert::AreEqual(8, shift.duration());
+            Staff staff;
+            staff.id = "D-01";
+            Assert::IsTrue(shift.belongsTo(staff));
+            shift.extend(2);
+            Assert::AreEqual(18, shift.endHour);
+            Assert::ExpectException<TimeConflictException>([&]() { shift.extend(10); });
+
+            VaccineBatch batch;
+            batch.vaccineName = "Flu";
+            batch.doses = 1;
+            batch.expiryYear = 2026;
+            Assert::IsTrue(batch.usable(2026));
+            Assert::IsFalse(batch.usable(2027));
+            batch.useDose(2026);
+            Assert::AreEqual(0, batch.dosesLeft());
+            Assert::ExpectException<NoMedicineStockException>([&]() { batch.useDose(2026); });
+            batch.restock(3);
+            Assert::AreEqual(3, batch.dosesLeft());
         }
     };
 }

@@ -25,7 +25,7 @@ public:
     void passDay() {
         if (daysPassed < daysTotal) daysPassed++;
     }
-    int leftDays() const { return daysTotal - daysPassed; }
+    int leftDays() const { return daysTotal > daysPassed ? daysTotal - daysPassed : 0; }
     int progressPercent() const {
         if (daysTotal <= 0) return 0;
         int p = daysPassed * 100 / daysTotal;
