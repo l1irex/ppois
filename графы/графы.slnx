@@ -1,0 +1,11 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Folder Name="/Документация/">
+    <File Path="README.md" />
+  </Folder>
+  <Project Path="UnitTest1/UnitTest1.vcxproj" Id="b4f2a7c1-8d63-4e50-9a17-3c6d2e8f1a45" />
+  <Project Path="графы/графы.vcxproj" Id="a823eddf-c1ea-4d0f-8be1-7961d89283ab" />
+</Solution>
